@@ -79,42 +79,67 @@ def verify_save_load(q_network, checkpoint_path, hidden_dim=128):
 
 
 
-def create_agent_gif(q_network, env_name="CartPole-v1", results_dir="results",
-                     seed=123, max_steps=500):
-    """Record the real greedy agent interacting with CartPole."""
+
+
+
+def create_agent_gif(
+    q_network,
+    model_name="unknown",
+    env_name="CartPole-v1",
+    results_dir="results",
+    seed=123,
+    max_steps=500,
+    fps=30,
+    frame_skip=1,
+):
+    """Generate a GIF using the automatically selected DQN model."""
+
     import gymnasium as gym
+    from PIL import Image, ImageDraw
 
     out = Path(results_dir)
     out.mkdir(parents=True, exist_ok=True)
 
+    if q_network is None:
+        raise ValueError("A trained Q-network must be provided.")
+
+    q_network.eval()
+
     env = gym.make(env_name, render_mode="rgb_array")
+
     frames = []
-    total_reward = 0
     actions_history = []
+    total_reward = 0
+    steps = 0
 
     try:
         state, _ = env.reset(seed=seed)
         terminated = truncated = False
-        steps = 0
-
-        q_network.eval()
 
         while not (terminated or truncated) and steps < max_steps:
-            frame = env.render()
-            if frame is not None:
-                frames.append(Image.fromarray(frame).convert("RGB"))
+
+            if steps % frame_skip == 0:
+                frame = env.render()
+
+                if frame is not None:
+                    frames.append(
+                        Image.fromarray(frame).convert("RGB")
+                    )
 
             action = int(q_network.act(state, epsilon=0.0))
             actions_history.append(action)
 
             state, reward, terminated, truncated, _ = env.step(action)
 
-            total_reward += reward
+            total_reward += float(reward)
             steps += 1
 
-        frame = env.render()
-        if frame is not None:
-            frames.append(Image.fromarray(frame).convert("RGB"))
+        final_frame = env.render()
+
+        if final_frame is not None:
+            frames.append(
+                Image.fromarray(final_frame).convert("RGB")
+            )
 
     finally:
         env.close()
@@ -122,26 +147,57 @@ def create_agent_gif(q_network, env_name="CartPole-v1", results_dir="results",
     if not frames:
         raise RuntimeError("No frames were rendered.")
 
-    path = out / "agent_playing.gif"
+    enhanced_frames = []
 
-    frames[0].save(
+    for index, frame in enumerate(frames):
+
+        frame = frame.resize(
+            (900, 600),
+            Image.Resampling.LANCZOS
+        )
+
+        draw = ImageDraw.Draw(frame)
+
+        draw.rounded_rectangle(
+            (20, 20, 310, 115),
+            radius=14,
+            fill=(20, 25, 35)
+        )
+
+        draw.text(
+            (40, 38),
+            f"BEST MODEL: {model_name.upper()}",
+            fill=(255, 255, 255)
+        )
+
+        draw.text(
+            (40, 70),
+            f"STEP: {min(index * frame_skip, steps)} / {steps}",
+            fill=(80, 220, 180)
+        )
+
+        enhanced_frames.append(frame)
+
+    path = out / f"best_{model_name}_agent.gif"
+
+    duration = max(20, int(1000 / fps))
+
+    enhanced_frames[0].save(
         path,
         save_all=True,
-        append_images=frames[1:],
-        duration=50,
+        append_images=enhanced_frames[1:],
+        duration=duration,
         loop=0,
-        optimize=False,
-        disposal=2
+        optimize=True,
+        disposal=2,
     )
 
-    left_actions = actions_history.count(0)
-    right_actions = actions_history.count(1)
-
-    print("\n===== Agent GIF Evaluation =====")
+    print("\n========== GIF RESULTS ==========")
+    print(f"Selected model: {model_name.upper()}")
     print(f"Steps survived: {steps}")
     print(f"Total reward: {total_reward:.0f}")
-    print(f"Left actions: {left_actions}")
-    print(f"Right actions: {right_actions}")
+    print(f"Left actions: {actions_history.count(0)}")
+    print(f"Right actions: {actions_history.count(1)}")
     print(f"GIF saved: {path.resolve()}")
 
     return path
