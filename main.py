@@ -1,141 +1,97 @@
-
-"""CartPole DQN - Architecture Comparison."""
+"""Run project prerequisites, Role 1, Role 2, and Policy Evaluation."""
 import argparse
-import time
-import pandas as pd
-
+from pathlib import Path
 from config import Config, set_seed
-from environment import make_env
+from environment import make_env, inspect_environment
+from baseline import run_random_agent, save_baseline_outputs
 from training import train_dqn
-from evaluation import save_model
-from visualization import (
-    save_training_plots,
-    plot_architecture_comparison
-)
+from evaluation import save_model, validate_agent
+from visualization import save_training_plots
 
-
-ARCHITECTURES = {
-    "shallow": (128, 128),
-    "deep": (256, 128, 64),
-    "wide": (512,),
-}
-
+def parse_args():
+    parser = argparse.ArgumentParser(description="CartPole DQN — Policy Evaluation and Visualization")
+    parser.add_argument("--stage", choices=["all", "baseline", "train", "evaluate", "role3"],
+                        default="all", help="Which project stage to run")
+    parser.add_argument("--episodes", type=int, default=None,
+                        help="Override DQN training episodes")
+    parser.add_argument("--render", action="store_true",
+                        help="Render a greedy evaluation episode")
+    return parser.parse_args()
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--architecture",
-        choices=["all", "shallow", "deep", "wide"],
-        default="all"
-    )
-    parser.add_argument("--episodes", type=int, default=None)
-    args = parser.parse_args()
+    args = parse_args()
+    config = Config()
+    if args.episodes is not None:
+        config.episodes = args.episodes
 
-    selected = (
-        ARCHITECTURES.items()
-        if args.architecture == "all"
-        else [(args.architecture, ARCHITECTURES[args.architecture])]
-    )
+    config.results_path.mkdir(parents=True, exist_ok=True)
+    config.models_path.mkdir(parents=True, exist_ok=True)
+    set_seed(config.seed)
 
-    comparison_results = []
-
-    for name, hidden_sizes in selected:
-        print(f"\n========== {name.upper()} ARCHITECTURE ==========")
-
-        config = Config()
-        config.hidden_sizes = hidden_sizes
-
-        if args.episodes is not None:
-            config.episodes = args.episodes
-
-        # Same random seed and training settings for every architecture.
-        set_seed(config.seed)
-
-        config.results_path.mkdir(parents=True, exist_ok=True)
-        config.models_path.mkdir(parents=True, exist_ok=True)
-
+    if args.stage in ("all", "baseline"):
         env = make_env(config)
-
         try:
-            start_time = time.time()
-
-            q_network, metrics = train_dqn(env, config)
-
-            training_time = time.time() - start_time
-
-            architecture_results = config.results_path / name
-            architecture_results.mkdir(parents=True, exist_ok=True)
-
-            save_training_plots(
-                metrics,
-                str(architecture_results),
-                config.moving_average_window
+            inspect_environment(env, config.seed)
+            rewards, states = run_random_agent(
+                env, episodes=config.random_baseline_episodes, seed=config.seed
             )
-
-            save_model(
-                config.models_path / f"{name}_model.pth",
-                q_network,
-                metrics["training_rewards"],
-                metrics["validation_rewards"],
-                config
-            )
-
-            validation = metrics["validation_rewards"]
-
-            best_reward = max(
-                item["average_reward"] for item in validation
-            )
-
-            convergence = next(
-                (
-                    item["episode"]
-                    for item in validation
-                    if item["average_reward"] >= 195
-                ),
-                None
-            )
-
-            parameter_count = sum(
-                parameter.numel()
-                for parameter in q_network.parameters()
-            )
-
-            comparison_results.append({
-                "Architecture": name,
-                "Hidden Layers": str(hidden_sizes),
-                "Best Reward": best_reward,
-                "Convergence Episode": convergence,
-                "Parameter Count": parameter_count,
-                "Training Time (seconds)": round(training_time, 2)
-            })
-
-            print("\nArchitecture Results:")
-            print(f"Best validation reward: {best_reward:.2f}")
-            print(f"Convergence episode: {convergence}")
-            print(f"Parameter count: {parameter_count}")
-            print(f"Training time: {training_time:.2f} seconds")
-
+            save_baseline_outputs(rewards, states, config.results_dir)
         finally:
             env.close()
 
-    # Save the comparison table after all selected architectures finish.
-    if comparison_results:
-        comparison_df = pd.DataFrame(comparison_results)
+    if args.stage in ("all", "train"):
+        env = make_env(config)
+        try:
+            q_network, metrics = train_dqn(env, config)
+            save_training_plots(
+                metrics, config.results_dir, config.moving_average_window
+            )
+            save_model(
+                config.models_path / config.checkpoint_name,
+                q_network, metrics["training_rewards"],
+                metrics["validation_rewards"], config
+            )
+        finally:
+            env.close()
 
-        comparison_file = (
-            config.results_path / "architecture_comparison.csv"
+    if args.stage == "role3":
+        from evaluation import load_model
+        from policy_evaluation import save_policy_grid, verify_save_load, create_agent_gif
+
+        model_path = config.models_path / config.checkpoint_name
+        if not model_path.exists():
+            raise FileNotFoundError(
+                f"No checkpoint found at {model_path}. Run: python main.py --stage train"
+            )
+
+        q_network, checkpoint = load_model(model_path, hidden_dim=config.hidden_dim)
+        q_network, checkpoint = verify_save_load(
+            q_network, model_path, hidden_dim=config.hidden_dim
         )
+        save_policy_grid(q_network, config.results_dir)
+        create_agent_gif(q_network, config.env_name, config.results_dir, config.seed)
 
-        comparison_df.to_csv(comparison_file, index=False)
-
-        print("\n========== FINAL COMPARISON ==========")
-        print(comparison_df.to_string(index=False))
-        print(f"\nComparison table saved to: {comparison_file.resolve()}")
-
-    # Create the combined learning curve when all three results exist.
-    if args.architecture == "all":
-        plot_architecture_comparison(config.results_dir)
-
+    if args.stage == "evaluate":
+        from evaluation import load_model
+        model_path = config.models_path / config.checkpoint_name
+        if not model_path.exists():
+            raise FileNotFoundError(
+                f"No checkpoint found at {model_path}. Run: python main.py --stage train"
+            )
+        q_network, checkpoint = load_model(
+            model_path, hidden_dim=config.hidden_dim
+        )
+        env = make_env(config, render_mode="human" if args.render else None)
+        try:
+            avg, rewards = validate_agent(
+                env, q_network, episodes=10, render=args.render,
+                seed=config.seed + 90_000
+            )
+            print(f"Greedy evaluation rewards: {rewards}")
+            print(f"Average evaluation reward: {avg:.2f}")
+            print("Success threshold from project brief: average reward >= 195")
+        finally:
+            env.close()
 
 if __name__ == "__main__":
     main()
