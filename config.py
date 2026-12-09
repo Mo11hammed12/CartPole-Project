@@ -14,7 +14,7 @@ class Config:
     episodes: int = 500
     learning_rate: float = 1e-3
     gamma: float = 0.99
-    hidden_dim: int = 128
+    hidden_sizes: tuple = (128, 128)
     buffer_capacity: int = 10_000
     batch_size: int = 64
     target_update_freq: int = 10
