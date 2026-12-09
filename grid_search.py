@@ -37,7 +37,7 @@ def run_grid_search(episodes: int = 300, seed: int = 42, output_dir: str = "resu
             run_idx += 1
             cfg = Config()
             cfg.learning_rate = lr
-            cfg.hidden_dim = hidden_dim
+            cfg.hidden_sizes = (hidden_dim, hidden_dim)
             cfg.episodes = episodes
             cfg.seed = seed
 
