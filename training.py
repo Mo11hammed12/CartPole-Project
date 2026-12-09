@@ -63,8 +63,8 @@ def train_dqn(env, config: Config):
     state_dim = env.observation_space.shape[0]
     action_dim = env.action_space.n
 
-    q_network = DQN(state_dim, action_dim, config.hidden_dim).to(device)
-    target_network = DQN(state_dim, action_dim, config.hidden_dim).to(device)
+    q_network = DQN(state_dim, action_dim, config.hidden_sizes).to(device)
+    target_network = DQN(state_dim, action_dim, config.hidden_sizes).to(device)
     target_network.load_state_dict(q_network.state_dict())
     target_network.eval()
 
