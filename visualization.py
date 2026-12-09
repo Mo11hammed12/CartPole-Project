@@ -1,3 +1,4 @@
+
 """Training and baseline plots."""
 from pathlib import Path
 import numpy as np
@@ -6,9 +7,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
+
 def save_training_plots(metrics, results_dir="results", window=20):
     out = Path(results_dir)
     out.mkdir(parents=True, exist_ok=True)
+
     rewards = np.asarray(metrics["training_rewards"], dtype=float)
     losses = np.asarray(metrics["losses"], dtype=float)
     eps = np.asarray(metrics["epsilon_history"], dtype=float)
@@ -28,9 +31,11 @@ def save_training_plots(metrics, results_dir="results", window=20):
     plt.close()
 
     val = metrics["validation_rewards"]
+
     if val:
         xs = [x["episode"] for x in val]
         ys = [x["average_reward"] for x in val]
+
         plt.figure(figsize=(10, 5))
         plt.plot(xs, ys, marker="o", label="Greedy validation average")
         plt.axhline(195, linestyle="--", label="Success threshold (195)")
@@ -72,4 +77,53 @@ def save_training_plots(metrics, results_dir="results", window=20):
         "episode": x["episode"],
         "validation_average_reward": x["average_reward"],
     } for x in val]).to_csv(out / "validation_metrics.csv", index=False)
+
     print(f"Training plots and CSV metrics saved in: {out.resolve()}")
+
+
+def plot_architecture_comparison(results_dir="results"):
+    results_path = Path(results_dir)
+
+    architectures = {
+        "Shallow (128-128)": "shallow",
+        "Deep (256-128-64)": "deep",
+        "Wide (512)": "wide",
+    }
+
+    plt.figure(figsize=(10, 5))
+
+    for label, folder in architectures.items():
+        file_path = results_path / folder / "validation_metrics.csv"
+
+        if not file_path.exists():
+            print(f"Missing results for {label}: {file_path}")
+            continue
+
+        data = pd.read_csv(file_path)
+
+        if not data.empty:
+            plt.plot(
+                data["episode"],
+                data["validation_average_reward"],
+                marker="o",
+                label=label
+            )
+
+    plt.axhline(
+        195,
+        linestyle="--",
+        label="Success threshold (195)"
+    )
+
+    plt.xlabel("Training Episode")
+    plt.ylabel("Average Validation Reward")
+    plt.title("Architecture Comparison - Learning Curves")
+    plt.legend()
+    plt.grid(True)
+    plt.tight_layout()
+
+    output_file = results_path / "architecture_comparison.png"
+    plt.savefig(output_file, dpi=160)
+    plt.close()
+
+    print(f"Architecture comparison plot saved to: {output_file.resolve()}")
