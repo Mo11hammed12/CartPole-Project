@@ -78,39 +78,70 @@ def verify_save_load(q_network, checkpoint_path, hidden_dim=128):
     return loaded_network, checkpoint
 
 
+
 def create_agent_gif(q_network, env_name="CartPole-v1", results_dir="results",
                      seed=123, max_steps=500):
-    """Run the greedy agent and save rendered frames as an animated GIF."""
+    """Record the real greedy agent interacting with CartPole."""
     import gymnasium as gym
 
     out = Path(results_dir)
     out.mkdir(parents=True, exist_ok=True)
+
     env = gym.make(env_name, render_mode="rgb_array")
     frames = []
+    total_reward = 0
+    actions_history = []
+
     try:
         state, _ = env.reset(seed=seed)
         terminated = truncated = False
         steps = 0
+
         q_network.eval()
+
         while not (terminated or truncated) and steps < max_steps:
             frame = env.render()
             if frame is not None:
                 frames.append(Image.fromarray(frame).convert("RGB"))
-            action = q_network.act(state, epsilon=0.0)
-            state, _, terminated, truncated, _ = env.step(action)
+
+            action = int(q_network.act(state, epsilon=0.0))
+            actions_history.append(action)
+
+            state, reward, terminated, truncated, _ = env.step(action)
+
+            total_reward += reward
             steps += 1
+
         frame = env.render()
         if frame is not None:
             frames.append(Image.fromarray(frame).convert("RGB"))
+
     finally:
         env.close()
 
     if not frames:
-        raise RuntimeError("No frames were rendered. Check Gymnasium classic-control rendering.")
+        raise RuntimeError("No frames were rendered.")
+
     path = out / "agent_playing.gif"
+
     frames[0].save(
-        path, save_all=True, append_images=frames[1:],
-        duration=40, loop=0, optimize=True
+        path,
+        save_all=True,
+        append_images=frames[1:],
+        duration=50,
+        loop=0,
+        optimize=False,
+        disposal=2
     )
-    print(f"Agent GIF saved to: {path.resolve()} ({steps} steps)")
+
+    left_actions = actions_history.count(0)
+    right_actions = actions_history.count(1)
+
+    print("\n===== Agent GIF Evaluation =====")
+    print(f"Steps survived: {steps}")
+    print(f"Total reward: {total_reward:.0f}")
+    print(f"Left actions: {left_actions}")
+    print(f"Right actions: {right_actions}")
+    print(f"GIF saved: {path.resolve()}")
+
     return path
