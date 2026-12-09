@@ -1,4 +1,4 @@
-"""Run prerequisites, Role 1, and Role 2 end-to-end."""
+"""Run project prerequisites, Role 1, Role 2, and Policy Evaluation."""
 import argparse
 from pathlib import Path
 from config import Config, set_seed
@@ -9,8 +9,8 @@ from evaluation import save_model, validate_agent
 from visualization import save_training_plots
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="CartPole DQN — Role 1 & Role 2")
-    parser.add_argument("--stage", choices=["all", "baseline", "train", "evaluate"],
+    parser = argparse.ArgumentParser(description="CartPole DQN — Policy Evaluation and Visualization")
+    parser.add_argument("--stage", choices=["all", "baseline", "train", "evaluate", "role3"],
                         default="all", help="Which project stage to run")
     parser.add_argument("--episodes", type=int, default=None,
                         help="Override DQN training episodes")
@@ -53,6 +53,23 @@ def main():
             )
         finally:
             env.close()
+
+    if args.stage == "role3":
+        from evaluation import load_model
+        from policy_evaluation import save_policy_grid, verify_save_load, create_agent_gif
+
+        model_path = config.models_path / config.checkpoint_name
+        if not model_path.exists():
+            raise FileNotFoundError(
+                f"No checkpoint found at {model_path}. Run: python main.py --stage train"
+            )
+
+        q_network, checkpoint = load_model(model_path, hidden_dim=config.hidden_dim)
+        q_network, checkpoint = verify_save_load(
+            q_network, model_path, hidden_dim=config.hidden_dim
+        )
+        save_policy_grid(q_network, config.results_dir)
+        create_agent_gif(q_network, config.env_name, config.results_dir, config.seed)
 
     if args.stage == "evaluate":
         from evaluation import load_model
