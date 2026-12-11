@@ -18,8 +18,7 @@ from visualization import (
     plot_architecture_comparison
 )
 
-from policy_evaluation import create_agent_gif
-
+from policy_evaluation import create_agent_gif, save_policy_grid
 
 ARCHITECTURES = {
     "shallow": (128, 128),
@@ -40,7 +39,7 @@ def evaluate_models(args):
     )
 
     for name in selected_names:
-        model_path = config.models_path / f"{name}_model.pth"
+        model_path = config.models_path / f"{name}_{args.algorithm}_model.pth"
 
         if not model_path.exists():
             print(f"\nModel not found: {model_path}")
@@ -94,7 +93,7 @@ def generate_best_model_gif(args):
 
     for name in ARCHITECTURES:
 
-        model_path = config.models_path / f"{name}_model.pth"
+        model_path = config.models_path / f"{name}_{args.algorithm}_model.pth"
 
         if not model_path.exists():
             print(f"\n[SKIPPED] {name}: checkpoint not found")
@@ -197,7 +196,14 @@ def generate_best_model_gif(args):
 def main():
 
     parser = argparse.ArgumentParser(
-        description="CartPole DQN Architecture Comparison"
+        description="CartPole Vanilla / Double DQN Architecture Comparison"
+    )
+
+    parser.add_argument(
+        "--algorithm",
+        choices=["vanilla", "double"],
+        default="vanilla",
+        help="DQN update rule: vanilla or double",
     )
 
     parser.add_argument(
@@ -264,6 +270,7 @@ def main():
 
         config = Config()
         config.hidden_sizes = hidden_sizes
+        config.algorithm = args.algorithm
 
         if args.episodes is not None:
             config.episodes = args.episodes
@@ -278,7 +285,7 @@ def main():
         try:
             start_time = time.time()
 
-            q_network, metrics = train_dqn(env, config)
+            q_network, metrics = train_dqn(env, config, algorithm=args.algorithm)
 
             training_time = time.time() - start_time
 
@@ -292,11 +299,16 @@ def main():
             )
 
             save_model(
-                config.models_path / f"{name}_model.pth",
+                config.models_path / f"{name}_{args.algorithm}_model.pth",
                 q_network,
                 metrics["training_rewards"],
                 metrics["validation_rewards"],
                 config
+            )
+            
+            save_policy_grid(
+                q_network,
+                str(architecture_results)
             )
 
             validation = metrics["validation_rewards"]

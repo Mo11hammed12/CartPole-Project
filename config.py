@@ -11,6 +11,7 @@ class Config:
     seed: int = 42
 
     # Role 2 / DQN training
+    algorithm: str = "vanilla"  # vanilla or double
     episodes: int = 500
     learning_rate: float = 1e-3
     gamma: float = 0.99
