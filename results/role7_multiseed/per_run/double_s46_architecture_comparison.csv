@@ -1,0 +1,2 @@
+Architecture,Hidden Layers,Best Reward,Convergence Episode,Parameter Count,Training Time (seconds)
+shallow,"(128, 128)",203.4,50,17410,35.15

@@ -1,0 +1,9 @@
+,mean,mean,sd,sd
+algorithm,double,vanilla,double,vanilla
+metric,,,,
+final100_train_mean,147.27,144.62,39.51,63.14
+final_val_mean,150.76,249.8,108.13,157.37
+mean_val_all_checkpoints,148.15,156.2,36.46,23.9
+peak_val_mean,346.68,395.56,153.21,113.03
+total_env_steps,55686.4,58432.0,9410.24,15829.77
+wall_seconds,39.75,46.29,6.82,21.44
