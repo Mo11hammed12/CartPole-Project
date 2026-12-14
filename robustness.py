@@ -10,7 +10,11 @@ from environment import make_env
 from evaluation import load_model, validate_agent
 
 
-MODEL_PATH = "models/shallow_model.pth"
+MODEL_PATHS = {
+    "Shallow": "models/shallow_model.pth",
+    "Deep": "models/deep_model.pth",
+    "Wide": "models/wide_model.pth"
+}
 NOISE_STD = 0.05
 EPISODES = 20
 EVALUATION_SEED = 10000
@@ -47,92 +51,140 @@ def main():
 
     config = Config()
 
-    q_network, checkpoint = load_model(MODEL_PATH)
-    q_network.eval()
+    all_results = []
+    summary_results = []
 
-    print("Model loaded successfully!")
-    print("Architecture:", checkpoint["hidden_sizes"])
-    print("Noise level:", NOISE_STD)
-    print("Number of episodes:", EPISODES)
+    RANDOM_BASELINE = 21.6
 
-    clean_env = make_env(config)
+    for model_name, model_path in MODEL_PATHS.items():
 
-    noisy_env = GaussianNoiseWrapper(
-        make_env(config),
-        noise_std=NOISE_STD,
-        seed=NOISE_SEED
+        print(f"\n========== Testing {model_name} Model ==========")
+
+        q_network, checkpoint = load_model(model_path)
+        q_network.eval()
+
+        print("Model loaded successfully!")
+        print("Architecture:", checkpoint["hidden_sizes"])
+
+        clean_env = make_env(config)
+
+        noisy_env = GaussianNoiseWrapper(
+            make_env(config),
+            noise_std=NOISE_STD,
+            seed=NOISE_SEED
+        )
+
+        try:
+
+            print("Testing clean environment...")
+
+            clean_mean, clean_rewards = validate_agent(
+                clean_env,
+                q_network,
+                episodes=EPISODES,
+                seed=EVALUATION_SEED
+            )
+
+            print("Testing noisy environment...")
+
+            noisy_mean, noisy_rewards = validate_agent(
+                noisy_env,
+                q_network,
+                episodes=EPISODES,
+                seed=EVALUATION_SEED
+            )
+
+            difference = clean_mean - noisy_mean
+
+            drop_percentage = (
+                difference / clean_mean * 100
+                if clean_mean > 0 else 0
+            )
+
+            print(f"\nClean Average Reward: {clean_mean:.2f}")
+            print(f"Noisy Average Reward: {noisy_mean:.2f}")
+            print(f"Performance Difference: {difference:.2f}")
+            print(f"Performance Drop: {drop_percentage:.2f}%")
+            print(f"Random Baseline: {RANDOM_BASELINE:.2f}")
+
+            summary_results.append({
+                "Model": model_name,
+                "Clean Average": clean_mean,
+                "Noisy Average": noisy_mean,
+                "Performance Difference": difference,
+                "Performance Drop (%)": drop_percentage,
+                "Random Baseline": RANDOM_BASELINE
+            })
+
+            for episode in range(EPISODES):
+
+                all_results.append({
+                    "Model": model_name,
+                    "Episode": episode + 1,
+                    "Clean Reward": clean_rewards[episode],
+                    "Noisy Reward": noisy_rewards[episode]
+                })
+
+        finally:
+            clean_env.close()
+            noisy_env.close()
+
+    output_dir = Path("results/robustness")
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    detailed_results = pd.DataFrame(all_results)
+    summary = pd.DataFrame(summary_results)
+
+    detailed_results.to_csv(
+        output_dir / "robustness_results.csv",
+        index=False
     )
 
-    try:
+    summary.to_csv(
+        output_dir / "robustness_summary.csv",
+        index=False
+    )
 
-        print("\nTesting clean environment...")
+    print("\n========== FINAL COMPARISON ==========")
+    print(summary.to_string(index=False))
 
-        clean_mean, clean_rewards = validate_agent(
-            clean_env,
-            q_network,
-            episodes=EPISODES,
-            seed=EVALUATION_SEED
-        )
+    plt.figure(figsize=(9, 5))
 
-        print("\nTesting noisy environment...")
+    x = np.arange(len(summary))
+    width = 0.35
 
-        noisy_mean, noisy_rewards = validate_agent(
-            noisy_env,
-            q_network,
-            episodes=EPISODES,
-            seed=EVALUATION_SEED
-        )
+    plt.bar(
+        x - width / 2,
+        summary["Clean Average"],
+        width,
+        label="Clean"
+    )
 
-        performance_drop = clean_mean - noisy_mean
+    plt.bar(
+        x + width / 2,
+        summary["Noisy Average"],
+        width,
+        label="Noisy"
+    )
 
-        print("\n========== ROBUSTNESS RESULTS ==========")
+    plt.axhline(
+        y=RANDOM_BASELINE,
+        linestyle="--",
+        label="Random Baseline"
+    )
 
-        print(f"Clean Average Reward: {clean_mean:.2f}")
-        print(f"Noisy Average Reward: {noisy_mean:.2f}")
-        print(f"Performance Difference: {performance_drop:.2f}")
+    plt.xticks(x, summary["Model"])
+    plt.ylabel("Average Reward (Steps)")
+    plt.title("Robustness Comparison of DQN Models")
+    plt.legend()
 
-        if clean_mean > 0:
-            drop_percentage = (
-                performance_drop / clean_mean
-            ) * 100
+    plt.savefig(
+        output_dir / "robustness_comparison.png"
+    )
 
-            print(f"Performance Drop: {drop_percentage:.2f}%")
+    plt.close()
 
-        results = pd.DataFrame({
-            "Episode": range(1, EPISODES + 1),
-            "Clean Reward": clean_rewards,
-            "Noisy Reward": noisy_rewards
-        })
-
-        output_dir = Path("results/robustness")
-        output_dir.mkdir(parents=True, exist_ok=True)
-
-        results.to_csv(
-            output_dir / "robustness_results.csv",
-            index=False
-        )
-
-        plt.figure(figsize=(8, 5))
-
-        plt.bar(
-            ["Clean", "Noisy"],
-            [clean_mean, noisy_mean]
-        )
-
-        plt.ylabel("Average Reward")
-        plt.title("DQN Robustness Testing")
-
-        plt.savefig(
-            output_dir / "robustness_comparison.png"
-        )
-
-        plt.close()
-
-        print("\nResults saved successfully!")
-
-    finally:
-        clean_env.close()
-        noisy_env.close()
+    print("\nAll results saved successfully!")
 
 
 if __name__ == "__main__":

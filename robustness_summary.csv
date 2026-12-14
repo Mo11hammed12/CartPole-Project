@@ -1,0 +1,4 @@
+Model,Clean Average,Noisy Average,Performance Difference,Performance Drop (%),Random Baseline
+Shallow,89.3,16.05,73.25,82.02687569988802,21.6
+Deep,104.15,47.55,56.60000000000001,54.3446951512242,21.6
+Wide,116.5,105.75,10.75,9.2274678111588,21.6

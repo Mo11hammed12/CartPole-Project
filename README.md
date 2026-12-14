@@ -1,4 +1,4 @@
-# CartPole DQN --- Complete Role 1 + Role 2 + Role 3
+# CartPole DQN --- Complete Role 1 + Role 2 + Role 3 + Role 6
 
 This repository implements the prerequisites and the first three roles
 from `CartPole-7-roles-0f4e2806.pdf`, following the relevant Stage 1,
@@ -44,7 +44,20 @@ Stage 2 and Stage 3 material in `DRL_Project_Fall2026.pdf`.
 -   Integrate Role 3 execution through `main.py` using the
     `--stage role3` option.
 
-Roles 4--7 are intentionally not implemented.
+### Role 6 / Robustness Testing and Biological Connections
+
+- Test Shallow, Deep, and Wide DQN models under Gaussian observation noise.
+- Compare clean and noisy performance using the same noise level (0.05).
+- Save episode results and summary results as CSV files.
+- Generate a comparison plot for all three models.
+- Discuss the biological connections:
+  - Dopamine and Temporal Difference (TD) Error.
+  - Hippocampal replay and Experience Replay.
+  - Exploration and exploitation.    
+
+Roles 4, 5, and 7 are intentionally not implemented.
+
+Role 6 is implemented separately in robustness.py.
 
 ## Requirements
 
@@ -144,6 +157,11 @@ project code before running Role 3 on another machine.
 
 The exact rewards vary by library version, seed, and hardware. Do not
 copy invented example numbers into the report.
+
+After Role 6:
+- results/robustness/robustness_results.csv
+- results/robustness/robustness_summary.csv
+- results/robustness/robustness_comparison.png
 
 ## Important implementation notes
 
