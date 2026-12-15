@@ -21,7 +21,8 @@ def save_training_plots(metrics, results_dir="results", window=20):
     plt.figure(figsize=(10, 5))
     plt.plot(rewards, alpha=0.35, label="Episode reward")
     plt.plot(moving, linewidth=2, label=f"Moving average ({window})")
-    plt.axhline(195, linestyle="--", label="Success threshold (195)")
+    plt.axhline(195, linestyle="--", label="Solved reference (195)")
+    plt.axhline(475, linestyle=":", label="Strict project target (475)")
     plt.xlabel("Episode")
     plt.ylabel("Reward")
     plt.title("DQN Training Rewards")
@@ -38,7 +39,8 @@ def save_training_plots(metrics, results_dir="results", window=20):
 
         plt.figure(figsize=(10, 5))
         plt.plot(xs, ys, marker="o", label="Greedy validation average")
-        plt.axhline(195, linestyle="--", label="Success threshold (195)")
+        plt.axhline(195, linestyle="--", label="Solved reference (195)")
+        plt.axhline(475, linestyle=":", label="Strict project target (475)")
         plt.xlabel("Training episode")
         plt.ylabel("Average validation reward")
         plt.title("DQN Validation Rewards (epsilon = 0)")
@@ -47,11 +49,23 @@ def save_training_plots(metrics, results_dir="results", window=20):
         plt.savefig(out / "validation_rewards.png", dpi=160)
         plt.close()
 
+    # Replay-buffer warm-up intentionally delays gradient updates. Ignore NaNs
+    # from episodes without updates and plot the actual mean Huber loss.
+    valid = np.isfinite(losses)
     plt.figure(figsize=(10, 5))
-    plt.plot(losses)
+    if valid.any():
+        loss_episodes = np.arange(1, len(losses) + 1)[valid]
+        valid_losses = losses[valid]
+        plt.plot(loss_episodes, valid_losses, alpha=0.35, label="Episode mean Huber loss")
+        loss_smooth = pd.Series(valid_losses).rolling(20, min_periods=1).mean()
+        plt.plot(loss_episodes, loss_smooth, linewidth=2, label="20-episode trend")
+        plt.legend()
+    else:
+        plt.text(0.5, 0.5, "No optimizer updates were performed",
+                 ha="center", va="center", transform=plt.gca().transAxes)
     plt.xlabel("Episode")
-    plt.ylabel("Mean batch MSE loss")
-    plt.title("DQN Training Loss")
+    plt.ylabel("Smooth L1 (Huber) loss")
+    plt.title("DQN Training Loss (finite updates only)")
     plt.tight_layout()
     plt.savefig(out / "training_loss.png", dpi=160)
     plt.close()
@@ -112,8 +126,9 @@ def plot_architecture_comparison(results_dir="results"):
     plt.axhline(
         195,
         linestyle="--",
-        label="Success threshold (195)"
+        label="Solved reference (195)"
     )
+    plt.axhline(475, linestyle=":", label="Strict project target (475)")
 
     plt.xlabel("Training Episode")
     plt.ylabel("Average Validation Reward")

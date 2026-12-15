@@ -1,32 +1,40 @@
-"""Central configuration shared by Role 1 and Role 2."""
+"""Central configuration for the CartPole DQN project."""
 from dataclasses import dataclass
 from pathlib import Path
 import random
 import numpy as np
 import torch
 
+
 @dataclass
 class Config:
     env_name: str = "CartPole-v1"
     seed: int = 42
 
-    # Role 2 / DQN training
+    # Stable DQN defaults for CartPole-v1
+    algorithm: str = "double"  # vanilla or double
     episodes: int = 500
-    learning_rate: float = 1e-3
+    learning_rate: float = 3e-4
     gamma: float = 0.99
-    hidden_sizes: tuple = (128, 128)
-    buffer_capacity: int = 10_000
-    batch_size: int = 64
-    target_update_freq: int = 10
+    hidden_sizes: tuple = (512,)
+    buffer_capacity: int = 50_000
+    batch_size: int = 128
+    learning_starts: int = 500
+    train_frequency: int = 1
+    target_tau: float = 0.005
+
+    # Epsilon is scheduled by environment steps, not episode count.
     epsilon_start: float = 1.0
-    epsilon_end: float = 0.01
-    epsilon_decay: float = 200.0
+    epsilon_end: float = 0.02
+    epsilon_decay_steps: int = 15_000
 
-    # Validation
+    # Validation/checkpointing
     validation_frequency: int = 50
-    validation_episodes: int = 5
+    validation_episodes: int = 20
+    success_reward: int = 475
+    early_stopping_patience: int = 8
 
-    # Reproducibility / outputs
+    # Outputs
     random_baseline_episodes: int = 10
     moving_average_window: int = 20
     results_dir: str = "results"
@@ -41,12 +49,13 @@ class Config:
     def models_path(self) -> Path:
         return Path(self.models_dir)
 
+
 def set_seed(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
-    # Reproducibility where supported; CPU is used by default for this project.
-    torch.backends.cudnn.deterministic = True
-    torch.backends.cudnn.benchmark = False
+    if hasattr(torch.backends, "cudnn"):
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False

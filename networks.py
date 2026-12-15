@@ -9,6 +9,8 @@ class DQN(nn.Module):
     def __init__(self, state_dim, action_dim, hidden_sizes=(128, 128)):
         super().__init__()
 
+        if isinstance(hidden_sizes, int):
+            hidden_sizes = (hidden_sizes,)
         layers = []
         input_size = state_dim
 

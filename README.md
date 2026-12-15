@@ -1,214 +1,124 @@
-# CartPole DQN --- Complete Role 1 + Role 2 + Role 3 + Role 6
+# CartPole DQN Project
 
-This repository implements the prerequisites and the first three roles
-from `CartPole-7-roles-0f4e2806.pdf`, following the relevant Stage 1,
-Stage 2 and Stage 3 material in `DRL_Project_Fall2026.pdf`.
+This project trains and evaluates Vanilla DQN or Double DQN on Gymnasium's
+`CartPole-v1`. It includes three network architectures, reproducible
+validation, best-checkpoint selection, plots/CSV files, policy visualization,
+and GIF generation.
 
-## Included scope
+## What was improved in this version
 
-### Prerequisites / DRL Stage 1
+- Double DQN is the default training algorithm.
+- Training runs for up to 500 episodes by default; validation-based early stopping can finish earlier.
+- Epsilon decays by environment steps rather than episode number.
+- Replay warm-up prevents updates before a useful batch is available.
+- Huber loss and gradient clipping reduce the impact of large TD errors.
+- The target network is updated gradually (soft update) after optimizer steps.
+- Time-limit truncation ends an episode but still allows value bootstrapping.
+- Validation is greedy (`epsilon=0`) over 20 fixed seeds by default.
+- The best validation checkpoint is restored and saved, rather than blindly
+  saving the final training weights.
+- Evaluation reports mean, standard deviation, best/worst reward, and success
+  rate over 100 episodes by default.
+- The GIF uses the actual cart position and pole angle from the environment.
 
--   CartPole-v1 environment initialization and inspection.
--   State/action space, initial observation, and episode limit.
--   Random-action baseline.
--   Episode reward statistics.
--   Observed ranges of the four state variables.
--   Reward histogram and CSV outputs.
+These changes are intended to improve stability; they do not guarantee a
+particular score. Use the generated evaluation results as the evidence.
 
-### Role 1 / DRL Stage 2 foundation
+## Install
 
--   ReplayBuffer with fixed capacity and random mini-batch sampling.
--   PyTorch DQN with 4 inputs, two 128-unit ReLU hidden layers, and 2
-    outputs.
--   Epsilon-greedy `act()`.
--   Episode interaction loop, transition storage, and replay-based
-    updates.
+Recommended Python 3.10 or 3.11:
 
-### Role 2 / DRL Stage 3
-
--   Vanilla DQN Bellman target using the target network.
--   MSE loss, backpropagation, gradient clipping, optimizer step.
--   Target network synchronization every configured number of episodes.
--   Exponential epsilon decay.
--   Greedy validation (epsilon = 0, no gradient updates).
--   Shared configuration and random seeds.
--   Training rewards, moving average, validation rewards, loss and
-    epsilon plots.
--   Model checkpoint save/load.
-
-### Role 3 / Policy Evaluation
-
--   Evaluate the trained DQN agent's policy in the CartPole environment.
--   Generate a policy grid visualization.
--   Run the trained agent and save an animation of its gameplay.
--   Integrate Role 3 execution through `main.py` using the
-    `--stage role3` option.
-
-### Role 6 / Robustness Testing and Biological Connections
-
-- Test Shallow, Deep, and Wide DQN models under Gaussian observation noise.
-- Compare clean and noisy performance using the same noise level (0.05).
-- Save episode results and summary results as CSV files.
-- Generate a comparison plot for all three models.
-- Discuss the biological connections:
-  - Dopamine and Temporal Difference (TD) Error.
-  - Hippocampal replay and Experience Replay.
-  - Exploration and exploitation.    
-
-Roles 4, 5, and 7 are intentionally not implemented.
-
-Role 6 is implemented separately in robustness.py.
-
-## Requirements
-
-Recommended: Python 3.10 or 3.11. Python 3.12 should also work with
-recent PyTorch and Gymnasium builds.
-
-### Windows PowerShell setup
-
-``` powershell
-py -3.11 -m venv .venv
+```powershell
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-If PowerShell blocks script activation, use Command Prompt:
+If PowerShell blocks activation, use Command Prompt:
 
-``` bat
+```bat
 .venv\Scripts\activate.bat
 ```
 
-## Run commands
+## Run
 
-Run all prerequisites + baseline + DQN training:
+Train the recommended Wide Double DQN model (the strongest architecture in the included evaluation results):
 
-``` powershell
+```powershell
 python main.py
 ```
 
-Run only Stage 1 environment inspection and random baseline:
+Train all three architectures for comparison:
 
-``` powershell
-python main.py --stage baseline
+```powershell
+python main.py --architecture all --algorithm double
 ```
 
-Run DQN training only:
+Train Vanilla DQN for comparison:
 
-``` powershell
-python main.py --stage train
+```powershell
+python main.py --architecture all --algorithm vanilla
 ```
 
-Quick smoke training (e.g. 20 episodes; not enough to claim the task is
-solved):
+Run a shorter smoke test (not enough to claim the task is solved):
 
-``` powershell
-python main.py --stage train --episodes 20
+```powershell
+python main.py --episodes 30 --architecture wide
 ```
 
-Evaluate a saved model without exploration:
+Evaluate saved checkpoints over 100 episodes:
 
-``` powershell
-python main.py --stage evaluate
+```powershell
+python main.py --evaluate --architecture all --algorithm double --eval-episodes 100
 ```
 
-Watch the agent during greedy evaluation:
+Generate a GIF from the best evaluated saved model:
 
-``` powershell
-python main.py --stage evaluate --render
+```powershell
+python main.py --gif --algorithm double --eval-episodes 100
 ```
 
-Run Role 3 policy evaluation and generate its visual outputs:
+Run component tests:
 
-``` powershell
-python main.py --stage role3
-```
-
-Run component tests (optional):
-
-``` powershell
+```powershell
 pip install pytest
 python -m pytest -q
 ```
 
-## Expected outputs
+## Outputs
 
-After baseline:
-- `results/random_baseline_histogram.png`
-- `results/random_baseline_rewards.csv`
-- `results/random_baseline_state_ranges.csv`
+- `models/<architecture>_<algorithm>_model.pth`: selected best-validation model.
+- `models/<architecture>_<algorithm>_best_model.pth`: explicit best-checkpoint copy.
+- `results/<architecture>/training_rewards.png`
+- `results/<architecture>/validation_rewards.png`
+- `results/<architecture>/training_loss.png` (Huber loss; replay warm-up episodes without updates are omitted)
+- `results/<architecture>/epsilon_decay.png`
+- `results/<architecture>/training_metrics.csv`
+- `results/<architecture>/validation_metrics.csv`
+- `results/architecture_comparison.csv` and `.png` when all architectures are trained.
+- `results/best_<architecture>_agent.gif` after GIF generation.
 
-After training:
-- `results/training_rewards.png`
-- `results/validation_rewards.png`
-- `results/training_loss.png`
-- `results/epsilon_decay.png`
-- `results/training_metrics.csv`
-- `results/validation_metrics.csv`
-- `models/cartpole_dqn.pth`
+## Important notes
 
-After Role 3:
-- `results/policy_grid.png`
-- `results/agent_playing.gif`
+- CartPole-v1 has four observation values, two actions, and a 500-step cap.
+- Reward is +1 per surviving timestep; maximum episode reward is 500.
+- A success threshold of 475 is used only for optional early stopping. It is
+  not a claim that the model achieved that score.
+- Results vary with package versions, random seeds, and hardware. Do not put
+  expected or illustrative numbers in a report; use your own CSV and console
+  output.
 
-Role 3 uses a trained DQN model checkpoint. Make sure the checkpoint
-generated by the training stage is available at the path expected by the
-project code before running Role 3 on another machine.
+## Comprehensive analysis and required hyperparameter sweep
 
-The exact rewards vary by library version, seed, and hardware. Do not
-copy invented example numbers into the report.
+- Open `CartPole_Comprehensive_Analysis.ipynb` from the project root for the five-stage assignment analysis.
+- The notebook includes environment inspection, random baseline histogram, replay-buffer/network checks, current architecture/evaluation summaries, learning-curve loading, policy-grid display, checkpoint round-trip verification, GIF display, and cognitive-science discussion.
+- Run the professor-required 3-factor sweep (27 configurations) with:
 
-After Role 6:
-- results/robustness/robustness_results.csv
-- results/robustness/robustness_summary.csv
-- results/robustness/robustness_comparison.png
+```powershell
+python grid_search.py --episodes 200 --seed 42
+```
 
-## Important implementation notes
+The sweep covers learning rates `[1e-2, 1e-3, 1e-4]`, hidden dimensions `[64, 128, 256]` in a two-layer MLP, and replay-buffer capacities `[1000, 10000, 50000]`. It writes a summary CSV, JSON histories, and plots to `results/hyperparameter_sweep/`. Do not report a winning configuration until the sweep finishes.
 
--   CartPole observation order: cart position, cart velocity, pole
-    angle, pole angular velocity.
--   Actions: 0 = left, 1 = right.
--   CartPole-v1 has a 500-step episode limit.
--   The project brief identifies average reward 195 as the success
-    threshold.
--   This implementation stores `terminated or truncated` as `done` in
-    replay, consistent with the project handout's shown
-    transition-storage example.
--   Validation uses `epsilon=0` and does not update network weights.
--   Target-network hard updates happen every `target_update_freq`
-    episodes.
--   Training uses CPU if CUDA is unavailable; GPU is selected
-    automatically.
--   The project is vanilla DQN, not Double DQN.
-
-## Requirement-to-file checklist
-
-| Requirement | Implementation |
-|---|---|
-| Environment setup / inspection | `environment.py` |
-| Random agent baseline | `baseline.py` |
-| Shared settings and seeds | `config.py` |
-| ReplayBuffer | `replay_buffer.py` |
-| DQN architecture and action selection | `networks.py` |
-| Training loop skeleton | `training.py` |
-| Bellman update / loss / optimizer | `training.py` |
-| Target network | `training.py` |
-| Epsilon decay | `training.py` |
-| Greedy validation | `evaluation.py` |
-| Save/load model | `evaluation.py` |
-| Plots and CSV metrics | `visualization.py` |
-| Policy evaluation and policy grid | `policy_evaluation.py` |
-| Agent gameplay animation | `policy_evaluation.py` |
-| Run orchestration | `main.py` |
-| Smoke tests | `tests/test_components.py` |
-
-## Before submitting
-
-1.  Run the project on your own machine.
-2.  Keep the generated CSVs and plots from your actual run.
-3.  Record the Python and package versions used.
-4.  Confirm your final training and validation results; do not claim
-    success unless the measured average reward reaches the stated
-    threshold.
-5.  Keep later-role work separate so your teammates can integrate it
-    cleanly.
+The latest 500-episode training and 100-episode evaluation summary supplied on 2026-12-15 is in `results/latest_run/`. Older per-episode files from the earlier 1200/600-episode run are archived under `results/archive_pre_500_episode_run/` and should not be used as evidence for the latest run.
