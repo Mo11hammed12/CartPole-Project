@@ -119,6 +119,6 @@ python -m pytest -q
 python grid_search.py --episodes 200 --seed 42
 ```
 
-The sweep covers learning rates `[1e-2, 1e-3, 1e-4]`, hidden dimensions `[64, 128, 256]` in a two-layer MLP, and replay-buffer capacities `[1000, 10000, 50000]`. It writes a summary CSV, JSON histories, and plots to `results/hyperparameter_sweep/`. Do not report a winning configuration until the sweep finishes.
+The sweep covers learning rates `[1e-2, 1e-3, 1e-4]`, hidden dimensions `[64, 128, 256]` in a two-layer MLP, and replay-buffer capacities `[1000, 10000, 50000]`. It writes a summary CSV, JSON histories, and plots to `results/hyperparameter_sweep/`. The sweep has been run for all 27 configurations at 200 episodes each, and the committed results are analysed in the report. Note that at 200 episodes the 10,000 and 50,000 replay buffers never fill, so those two conditions are identical by construction and the buffer axis has only two effective levels.
 
-The latest 500-episode training and 100-episode evaluation summary supplied on 2026-12-15 is in `results/latest_run/`. Older per-episode files from the earlier 1200/600-episode run are archived under `results/archive_pre_500_episode_run/` and should not be used as evidence for the latest run.
+The committed 500-episode run is the source of truth. Per-architecture metrics, plots and policy grids are in `results/<architecture>/`, the cross-architecture summary is `results/architecture_comparison.csv`, the 100-episode greedy evaluation is captured in `results/evaluation_summary.txt`, robustness results are in `results/robustness_summary.csv`, and the hyperparameter sweep is in `results/hyperparameter_sweep/`. Saved checkpoints are in `models/`.
