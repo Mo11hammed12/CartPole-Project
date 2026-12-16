@@ -2,7 +2,16 @@
 __pycache__/
 .pytest_cache/
 *.py[cod]
+
 results/*
+!results/*/
+!results/*.png
+!results/*.csv
+!results/*.gif
+!results/*/*.png
+!results/*/*.csv
 !results/.gitkeep
+
 models/*
+!models/*.pth
 !models/.gitkeep

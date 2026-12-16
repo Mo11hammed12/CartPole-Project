@@ -1,4 +1,4 @@
 Architecture,Hidden Layers,Best Reward,Environment Steps,Convergence Episode,Parameter Count,Training Time (seconds)
-shallow,"(128, 128)",273.7,41917,,17410,66.96
-deep,"(256, 128, 64)",327.9,29522,,42562,65.67
-wide,"(512,)",500.0,58110,100.0,3586,81.31
+shallow,"(128, 128)",186.6,24397,,17410,41.15
+deep,"(256, 128, 64)",327.9,25008,,42562,98.1
+wide,"(512,)",500.0,53079,100.0,3586,70.03
