@@ -11,9 +11,9 @@ from evaluation import load_model, validate_agent
 
 
 MODEL_PATHS = {
-    "Shallow": "models/shallow_model.pth",
-    "Deep": "models/deep_model.pth",
-    "Wide": "models/wide_model.pth"
+    "Shallow": "models/shallow_double_model.pth",
+    "Deep": "models/deep_double_model.pth",
+    "Wide": "models/wide_double_model.pth"
 }
 NOISE_STD = 0.05
 EPISODES = 20
